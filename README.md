@@ -37,3 +37,7 @@ Offline checks that send no input: `"Fisch Macro.exe" --selftest result.txt`
 ## Status
 
 Bar position, colors and cast time were measured from one 1920x1080 recording with one rod. The color of the bar while the fish is outside it is an estimate.
+
+## License
+
+[MIT](LICENSE)

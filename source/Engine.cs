@@ -147,13 +147,14 @@ public class Engine : ISea {
     bool TendCages() {
         Cages.SpotX = Cfg.SpotX; Cages.SpotY = Cfg.SpotY;
         if (Cages.Out > 0 && cagesFull) { Tell(Mood.Collecting, null); if (!Cages.Collect()) { if (Cfg.Fishing) Cages.TakeRod(); return false; } }
-        cagesFull = false;
+        cagesFull = false; cagesDue = 0;
         Tell(Mood.Placing, null);
         bool ok = Cages.Place(Cfg.CageCount);
         if (Cfg.Fishing && !Cages.TakeRod()) { if (Note != null) Note("I couldn't pick up your rod. Put it in the item bar."); }
         return ok || Cages.Out > 0;
     }
     bool cagesFull;
+    long cagesDue; // when to take the cages back, counted from the last one placed; 0 = still placing
 
     void Snapshot() {
         Rectangle g; IntPtr h;
@@ -179,7 +180,7 @@ public class Engine : ISea {
         long entered = 0, lastShake = 0, lastFish = 0, lastFrame = 0;
         int seen = 0;
         bool navSent = false, paused = false, cagesOff = false;
-        long cagesDue = 0, told = 0;
+        long told = 0;
         Controller ctl = new Controller();
         Pressed(F4); Pressed(F6); Pressed(F7); Pressed(F8);
         try {

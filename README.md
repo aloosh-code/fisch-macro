@@ -25,10 +25,10 @@ Clearing SHAKE prompts uses Roblox's UI navigation, so turn on **UI Navigation T
 
 1. Put your crab cages and your rod in the item bar, and stand next to the water.
 2. Hold a cage, point the mouse where it turns green, and press **F4**. Put the cage away and keep the camera like that.
-3. Under **Cages**, choose how many to place and after how many minutes to take them back.
+3. Under **Cages**, choose how many to place (up to 10,000) and how long to wait after the last one.
 4. Press **Start fishing**.
 
-It places the cages, fishes until the time is up, takes the cages back and starts over. It only clicks while the cage glows green, and it watches the number on the cage's item slot to see whether each one was placed or taken back.
+If you have fewer cages than that, it places all but one, because the game only offers to take cages back while you hold one. It places the cages, fishes until the time is up, takes the cages back and starts over. It only clicks while the cage glows green, and it watches the number on the cage's item slot to see whether each one was placed or taken back.
 
 ## Tuning
 

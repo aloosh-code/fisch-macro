@@ -6,16 +6,16 @@ using System.Drawing.Text;
 public class FakeSea : ISea {
     public class Halt : Exception { }
     public int Cages = 312, Water, Hand = 1, Need = 100, Limit = 999, HaltAfter = -1, Bad, Now; // Need = how long E must be held
-    public bool NeedCageInHand = true, GoodSpot = true, Swallow, Ignore;   // Swallow = cages never return, Ignore = every third click is lost
+    public bool NeedCageInHand = true, GoodSpot = true, Swallow, Ignore, ShowOne;   // Swallow = cages never return, Ignore = every third click is lost
     public double W = 1920, H = 1080; int clicks; double mx = 0.2, my = 0.2; int pendingAt = -1, pendingDelta;
     static readonly string[] Names = { "Hasty|Heaven's Rod", "Equipment|Bag", "Bestiary", "Quest Book", "Advanced|Glider", "Traveler's|Whistle", "Reinforced|Crab Cage", "Tidebreaker", "Cookie" };
 
-    void Settle() { if (pendingAt >= 0 && Now >= pendingAt) { Cages += pendingDelta; Water -= pendingDelta; pendingAt = -1; } }
+    void Settle() { if (pendingAt >= 0 && Now >= pendingAt) { Cages += pendingDelta; Water -= pendingDelta; pendingAt = -1; if (Cages == 0 && Hand == 7) Hand = 0; } }
     public void Sleep(int ms) { Now += ms; Settle(); if (HaltAfter >= 0 && Now > HaltAfter) { HaltAfter = -1; throw new Halt(); } }
     public void Point(double x, double y) { mx = x; my = y; }
     public void Press(ushort scan, int holdMs) {
         Sleep(holdMs);
-        if (scan >= 2 && scan <= 10) { int s = scan - 1; Hand = Hand == s ? 0 : s; return; }
+        if (scan >= 2 && scan <= 10) { int s = scan - 1; if (s == 7 && Cages == 0) return; Hand = Hand == s ? 0 : s; return; }
         if (scan != 0x12) { Bad++; return; }
         if (holdMs >= Need && Water > 0 && pendingAt < 0 && (!NeedCageInHand ? Hand != 7 : Hand == 7)) { if (Swallow) return; pendingAt = Now + 200; pendingDelta = 1; }
     }
@@ -38,9 +38,10 @@ public class FakeSea : ISea {
             for (int i = 0; i < 9; i++) {
                 RectangleF r = new RectangleF((float)(W * (0.29786 + i * 0.04492) + 1), (float)(H * 0.919), (float)(W * 0.04492 - 3), (float)(H * 0.078));
                 using (Brush d = new SolidBrush(Color.FromArgb(30, 31, 38))) g.FillRectangle(d, r);
+                if (i == 6 && Cages == 0) continue;
                 if (Hand == i + 1) using (Pen p = new Pen(Color.White, 2)) g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height);
                 g.DrawString(Names[i].Replace("|", "\n"), f, Brushes.White, new RectangleF(r.X - 20, r.Y, r.Width + 40, r.Height), mid);
-                if (i == 6) { StringFormat right = new StringFormat(); right.Alignment = StringAlignment.Far; g.DrawString("x" + Cages, it, Brushes.White, new RectangleF(r.X, r.Y + (float)(H * 0.002), r.Width - 1, r.Height), right); }
+                if (i == 6 && (Cages > 1 || ShowOne)) { StringFormat right = new StringFormat(); right.Alignment = StringAlignment.Far; g.DrawString("x" + Cages, it, Brushes.White, new RectangleF(r.X, r.Y + (float)(H * 0.002), r.Width - 1, r.Height), right); }
             }
         }
         return b;
@@ -57,16 +58,19 @@ public static class CageTest {
         }
         return o;
     }
-    // tap, hold, empty, limit, badspot, lost, swallow, halt, small
+    // tap, hold, empty, limit, badspot, lost, swallow, halt, small, runout, runoutx1, many
     public static bool Run(string name, out string report) {
         FakeSea s = new FakeSea(); Cages c = new Cages(s); c.SpotX = 0.4; c.SpotY = 0.6; string warn = ""; c.Warn = delegate(string w) { warn += w + " "; };
         if (name == "hold") s.Need = 1400; if (name == "empty") { s.NeedCageInHand = false; s.Need = 600; }
         if (name == "limit") s.Limit = 5; if (name == "badspot") s.GoodSpot = false; if (name == "lost") s.Ignore = true;
         if (name == "swallow") s.Swallow = true; if (name == "small") { s.W = 1366; s.H = 768; }
         bool ok = true, placed, taken = false; report = ""; int want = 8;
+        if (name == "runout") { s.Cages = 12; want = 10000; } // fewer cages than asked for
+        if (name == "runoutx1") { s.Cages = 12; want = 10000; s.ShowOne = true; s.NeedCageInHand = false; }
+        if (name == "many") { s.Cages = 400; want = 150; }
         if (name == "halt") { s.HaltAfter = 3200; try { c.Place(want); ok = false; } catch (FakeSea.Halt) { } report += "  stopped with " + c.Out + " noted, " + s.Water + " really out\r\n"; s.Sleep(400); }
         placed = c.Place(want); int max = s.Water;
-        int expect = name == "limit" ? 5 : name == "badspot" ? 0 : want;
+        int expect = name == "limit" ? 5 : name == "badspot" ? 0 : name == "runout" ? 11 : name == "runoutx1" ? 12 : want;
         // A click made right before stopping can still land, so one extra cage is fine then.
         ok &= name == "halt" ? s.Water >= want && s.Water <= want + 1 : s.Water == expect && c.Out == expect && placed == (expect > 0);
         if (expect > 0) {

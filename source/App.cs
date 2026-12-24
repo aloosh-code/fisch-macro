@@ -31,7 +31,7 @@ static class Store {
         Cfg.FishColor = 0x434B5B; Cfg.FishTolerance = 8;
         Cfg.BarColor = 0xF4F4F4; Cfg.BarTolerance = 14;
         Cfg.BarOffColor = 0x848587; Cfg.BarOffTolerance = 6;
-        Cfg.Fishing = true; Cfg.CagesOn = false; Cfg.CageCount = 20; Cfg.CageMinutes = 10; Cfg.SpotX = Cfg.SpotY = -1;
+        Cfg.Fishing = true; Cfg.CagesOn = false; Cfg.CageCount = 10000; Cfg.CageMinutes = 10; Cfg.SpotX = Cfg.SpotY = -1;
         Cfg.Damping = 0.15; Cfg.TargetProcess = "RobloxPlayerBeta";
         try {
             if (!File.Exists(file)) return;
@@ -100,11 +100,17 @@ class Ui {
         shake.Click += delegate { Cfg.ShakeEnabled = shake.IsChecked == true; useS.IsEnabled = Cfg.ShakeEnabled; };
         useS.Click += delegate { Cfg.ShakeUseS = useS.IsChecked == true; };
         onTop.Click += delegate { Store.OnTop = Win.Topmost = onTop.IsChecked == true; };
-        CheckBox useCages = Get<CheckBox>("UseCages"), fishToo = Get<CheckBox>("FishToo"); Slider cageCount = Get<Slider>("CageCount"), cageMinutes = Get<Slider>("CageMinutes");
-        cageCount.Value = Cfg.CageCount; cageMinutes.Value = Cfg.CageMinutes;
+        CheckBox useCages = Get<CheckBox>("UseCages"), fishToo = Get<CheckBox>("FishToo"); TextBox cageCount = Get<TextBox>("CageCount"); Slider cageMinutes = Get<Slider>("CageMinutes");
+        cageCount.Text = Cfg.CageCount.ToString(CultureInfo.InvariantCulture); cageMinutes.Value = Cfg.CageMinutes;
         useCages.Checked += delegate { Cfg.CagesOn = true; ShowCageSettings(); }; useCages.Unchecked += delegate { Cfg.CagesOn = false; ShowCageSettings(); };
         fishToo.Click += delegate { Cfg.Fishing = fishToo.IsChecked == true; ShowCageSettings(); };
-        cageCount.ValueChanged += delegate { Cfg.CageCount = (int)cageCount.Value; ShowCageSettings(); };
+        // Keeps the last good number while the text is not one.
+        cageCount.TextChanged += delegate {
+            int n; bool ok = int.TryParse(cageCount.Text.Replace(",", "").Replace(".", "").Trim(), out n) && n >= 1 && n <= 10000;
+            if (ok) Cfg.CageCount = n;
+            Get<Border>("CageCountBox").BorderBrush = (Brush)new BrushConverter().ConvertFromString(ok ? "#6C8496" : "#C62B36");
+        };
+        cageCount.LostFocus += delegate { cageCount.Text = Cfg.CageCount.ToString(CultureInfo.InvariantCulture); };
         cageMinutes.ValueChanged += delegate { Cfg.CageMinutes = (int)cageMinutes.Value; ShowCageSettings(); };
         ShowCageSettings();
         Get<Button>("OpenCages").Click += delegate { ShowPage("CagesPage"); };
@@ -134,7 +140,7 @@ class Ui {
     public void ShowPage(string page) { foreach (string p in new string[] { "Main", "SettingsPage", "CagesPage" }) Get<Grid>(p).Visibility = p == page ? Visibility.Visible : Visibility.Collapsed; }
     public void ShowCageSettings() {
         Get<CheckBox>("UseCages").IsChecked = Cfg.CagesOn; CheckBox f = Get<CheckBox>("FishToo"); f.IsChecked = Cfg.Fishing || !Cfg.CagesOn; f.IsEnabled = Cfg.CagesOn;
-        Get<TextBlock>("CageCountText").Text = Cfg.CageCount.ToString(); Get<TextBlock>("CageMinutesText").Text = Cfg.CageMinutes + (Cfg.CageMinutes == 1 ? " minute" : " minutes");
+        Get<TextBlock>("CageMinutesText").Text = Cfg.CageMinutes + (Cfg.CageMinutes == 1 ? " minute" : " minutes");
         Get<TextBlock>("SpotText").Text = Cfg.SpotX < 0 ? "Hold a cage, point the mouse where it turns green, then press F4." : "Spot saved. To change it, point the mouse there and press F4.";
         Get<StackPanel>("CageStat").Visibility = Cfg.CagesOn ? Visibility.Visible : Visibility.Hidden;
     }

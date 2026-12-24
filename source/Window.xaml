@@ -128,9 +128,9 @@
       <StackPanel>
         <CheckBox x:Name="UseCages" Content="Place crab cages and take them back"/>
         <CheckBox x:Name="FishToo" Margin="0,10,0,0" Content="Fish with the rod while waiting"/>
-        <Grid Margin="0,14,0,0"><TextBlock Text="Cages to place" FontSize="14" Foreground="{StaticResource Ink}"/><TextBlock x:Name="CageCountText" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Pine}" HorizontalAlignment="Right"/></Grid>
-        <Slider x:Name="CageCount" Minimum="1" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10" Margin="0,3,0,0" AutomationProperties.Name="Cages to place"/>
-        <Grid Margin="0,8,0,0"><TextBlock Text="Take them back after" FontSize="14" Foreground="{StaticResource Ink}"/><TextBlock x:Name="CageMinutesText" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Pine}" HorizontalAlignment="Right"/></Grid>
+        <Grid Margin="0,14,0,0"><TextBlock Text="Cages to place (up to 10,000)" FontSize="14" Foreground="{StaticResource Ink}" VerticalAlignment="Center"/>
+          <Border x:Name="CageCountBox" HorizontalAlignment="Right" Width="92" Height="34" CornerRadius="9" BorderBrush="#6C8496" BorderThickness="1.5" Background="White"><TextBox x:Name="CageCount" MaxLength="6" BorderThickness="0" Background="Transparent" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Pine}" TextAlignment="Right" VerticalContentAlignment="Center" Margin="6,0" AutomationProperties.Name="Cages to place"/></Border></Grid>
+        <Grid Margin="0,12,0,0"><TextBlock Text="Wait after the last one" FontSize="14" Foreground="{StaticResource Ink}"/><TextBlock x:Name="CageMinutesText" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Pine}" HorizontalAlignment="Right"/></Grid>
         <Slider x:Name="CageMinutes" Minimum="1" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="5" Margin="0,3,0,0" AutomationProperties.Name="Minutes until cages are taken back"/>
         <TextBlock x:Name="SpotText" FontSize="13" Foreground="{StaticResource Soft}" TextWrapping="Wrap" Margin="0,8,0,0"/>
       </StackPanel>

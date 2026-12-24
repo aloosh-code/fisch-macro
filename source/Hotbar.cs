@@ -56,6 +56,8 @@ public class Hotbar {
         for (int x = 0; x < r.Width; x++) for (int y = 0; y < r.Height; y++) m[x, y] = p.R(r.X + x, r.Y + y) > 150 && p.G(r.X + x, r.Y + y) > 150 && p.B(r.X + x, r.Y + y) > 150;
         return m;
     }
+    // A single item has no number on its slot.
+    public static bool Blank(bool[,] a) { int ink = 0; foreach (bool x in a) if (x) ink++; return ink < 6; }
     // Share of the lettering that differs, in percent.
     public static int Changed(bool[,] a, bool[,] b) {
         int ink = 0, diff = 0;

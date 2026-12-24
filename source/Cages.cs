@@ -21,7 +21,7 @@ public class Cages {
     public int Collected;
     public Action<string> Warn = delegate { };
     public Action Progress = delegate { };
-    int hold; bool emptyHands;                                   // what worked for taking cages back
+    int hold; bool emptyHands, learned;                                   // what worked for taking cages back
 
     public Cages(ISea s) { sea = s; }
 
@@ -80,35 +80,41 @@ public class Cages {
         sea.Point(SpotX, SpotY); sea.Sleep(400);
         if (!Remember()) { Warn("I couldn't see how many cages you have."); return false; }
         int misses = 0;
-        while (Out < want && misses < 3) {
+        if (Hotbar.Blank(badge) && Out == 0) { Warn("You need at least 2 crab cages."); return false; }
+        while (Out < want && misses < 5) {
+            // The last cage stays in your hand: the game only offers to take cages back while you hold one.
+            if (Hotbar.Blank(badge)) { Warn("All your cages are placed, " + Out + " in the water."); return true; }
             bool ok = false;
             for (int i = 0; i < 12 && !ok; i++) { ok = Green() >= MinGreen; if (!ok) sea.Sleep(150); }
+            if (!ok && Look().CageSlot == 0) { Warn("All your cages are placed, " + Out + " in the water."); return Out > 0; }
             if (!ok) { Warn("The cage isn't green there. Point at another spot and press F4."); return false; }
             sea.Click();
             if (Changed(900)) { Out++; misses = 0; Progress(); sea.Sleep(150); }
             else misses++;
         }
-        if (misses >= 3) { Warn("The game took no more cages. " + Out + " are in the water."); return Out > 0; }
+        if (misses >= 5) { Warn("The game took no more cages. " + Out + " are in the water."); return Out > 0; }
         return true;
     }
     // Takes the cages back. False if the game never confirmed a single one.
     public bool Collect() {
         if (Out <= 0) return true;
         int got = 0;
+        // With no cage left to hold, get the first one back so its number can be watched.
+        if (Look().CageSlot == 0) for (int i = 0; i < Holds.Length * 2 && got == 0; i++) { sea.Press(KeyE, Holds[i / 2]); sea.Sleep(500); if (Look().CageSlot > 0) { emptyHands = true; got++; Collected++; if (Out > 0) Out--; Progress(); } }
         foreach (bool empty in new bool[] { emptyHands, !emptyHands }) {
             if (!Take(!empty)) continue;
             sea.Point(SpotX, SpotY); sea.Sleep(400);
             if (!Remember()) continue;
-            int fails = 0, h = hold;
+            int fails = 0, h = hold, before = got;
             // Goes on until nothing more comes back, so cages from an earlier, interrupted round are taken too.
             while (true) {
                 sea.Press(KeyE, Holds[h]);
-                if (Changed(900)) { got++; Collected++; if (Out > 0) Out--; fails = 0; hold = h; emptyHands = empty; Progress(); sea.Sleep(150); continue; }
+                if (Changed(900)) { got++; Collected++; if (Out > 0) Out--; fails = 0; if (!learned) { hold = h; learned = true; } h = hold; emptyHands = empty; Progress(); sea.Sleep(150); continue; }
                 fails++;
                 if (Out == 0 && got > 0 && fails >= 2) return true;
                 if (fails % 2 == 0 && ++h >= Holds.Length) break;
             }
-            if (got > 0) break;
+            if (got > before) break;
         }
         if (got == 0) { Warn("I couldn't take the cages back. Press F7 there to save a picture of it."); return false; }
         if (Out > 0) { Warn(Out + " cages didn't come back."); Out = 0; }

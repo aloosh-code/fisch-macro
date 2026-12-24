@@ -31,6 +31,7 @@ static class Store {
         Cfg.FishColor = 0x434B5B; Cfg.FishTolerance = 8;
         Cfg.BarColor = 0xF4F4F4; Cfg.BarTolerance = 14;
         Cfg.BarOffColor = 0x848587; Cfg.BarOffTolerance = 6;
+        Cfg.Fishing = true; Cfg.CagesOn = false; Cfg.CageCount = 20; Cfg.CageMinutes = 10; Cfg.SpotX = Cfg.SpotY = -1;
         Cfg.Damping = 0.15; Cfg.TargetProcess = "RobloxPlayerBeta";
         try {
             if (!File.Exists(file)) return;
@@ -51,6 +52,7 @@ static class Store {
     public static void Save() {
         values["CastHoldMs"] = Cfg.CastHoldMs.ToString(CultureInfo.InvariantCulture);
         values["ShakeEnabled"] = Cfg.ShakeEnabled.ToString(); values["ShakeUseS"] = Cfg.ShakeUseS.ToString(); values["OnTop"] = OnTop.ToString();
+        foreach (string k in new string[] { "Fishing", "CagesOn", "CageCount", "CageMinutes", "SpotX", "SpotY" }) values[k] = Convert.ToString(typeof(Cfg).GetField(k).GetValue(null), CultureInfo.InvariantCulture);
         List<string> lines = new List<string>();
         foreach (KeyValuePair<string, string> p in values) lines.Add(p.Key + "=" + p.Value);
         try { File.WriteAllLines(file, lines); } catch { }
@@ -98,6 +100,16 @@ class Ui {
         shake.Click += delegate { Cfg.ShakeEnabled = shake.IsChecked == true; useS.IsEnabled = Cfg.ShakeEnabled; };
         useS.Click += delegate { Cfg.ShakeUseS = useS.IsChecked == true; };
         onTop.Click += delegate { Store.OnTop = Win.Topmost = onTop.IsChecked == true; };
+        CheckBox useCages = Get<CheckBox>("UseCages"), fishToo = Get<CheckBox>("FishToo"); Slider cageCount = Get<Slider>("CageCount"), cageMinutes = Get<Slider>("CageMinutes");
+        cageCount.Value = Cfg.CageCount; cageMinutes.Value = Cfg.CageMinutes;
+        useCages.Checked += delegate { Cfg.CagesOn = true; ShowCageSettings(); }; useCages.Unchecked += delegate { Cfg.CagesOn = false; ShowCageSettings(); };
+        fishToo.Click += delegate { Cfg.Fishing = fishToo.IsChecked == true; ShowCageSettings(); };
+        cageCount.ValueChanged += delegate { Cfg.CageCount = (int)cageCount.Value; ShowCageSettings(); };
+        cageMinutes.ValueChanged += delegate { Cfg.CageMinutes = (int)cageMinutes.Value; ShowCageSettings(); };
+        ShowCageSettings();
+        Get<Button>("OpenCages").Click += delegate { ShowPage("CagesPage"); };
+        Get<Button>("CagesBack").Click += delegate { ShowPage("Main"); Store.Save(); };
+        Eng.SpotChanged += delegate { Win.Dispatcher.BeginInvoke((Action)delegate { Cfg.CagesOn = true; ShowCageSettings(); Store.Save(); if (mood == Mood.NeedSpot) Show(Mood.Ready, null); detail.Text = "Cage spot saved. Keep the camera like this."; }); };
         Get<Button>("OpenSettings").Click += delegate { ShowSettings(true); };
         Get<Button>("Back").Click += delegate { ShowSettings(false); Store.Save(); };
 
@@ -111,15 +123,20 @@ class Ui {
         Win.Closed += delegate { Store.Save(); Eng.Shutdown(); };
 
         Eng.Changed += delegate(Mood m, string d) { Win.Dispatcher.BeginInvoke((Action)delegate { Show(m, d); }); };
-        Eng.Note += delegate(string s) { Win.Dispatcher.BeginInvoke((Action)delegate { detail.Text = s; }); };
+        Eng.Note += delegate(string s) { Win.Dispatcher.BeginInvoke((Action)delegate { if (s != null) { note = s; noteAt = clock.Elapsed.TotalSeconds; detail.Text = s; } Refresh(); }); };
         Eng.QuitPressed += delegate { Win.Dispatcher.BeginInvoke((Action)delegate { Win.Close(); }); };
     }
 
     static string Seconds(int ms) { return (ms / 1000.0).ToString("0.00", CultureInfo.CurrentCulture) + " seconds"; }
 
-    public void ShowSettings(bool on) {
-        Get<Grid>("SettingsPage").Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        Get<Grid>("Main").Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+    string note = ""; double noteAt = -100;
+    public void ShowSettings(bool on) { ShowPage(on ? "SettingsPage" : "Main"); }
+    public void ShowPage(string page) { foreach (string p in new string[] { "Main", "SettingsPage", "CagesPage" }) Get<Grid>(p).Visibility = p == page ? Visibility.Visible : Visibility.Collapsed; }
+    public void ShowCageSettings() {
+        Get<CheckBox>("UseCages").IsChecked = Cfg.CagesOn; CheckBox f = Get<CheckBox>("FishToo"); f.IsChecked = Cfg.Fishing || !Cfg.CagesOn; f.IsEnabled = Cfg.CagesOn;
+        Get<TextBlock>("CageCountText").Text = Cfg.CageCount.ToString(); Get<TextBlock>("CageMinutesText").Text = Cfg.CageMinutes + (Cfg.CageMinutes == 1 ? " minute" : " minutes");
+        Get<TextBlock>("SpotText").Text = Cfg.SpotX < 0 ? "Hold a cage, point the mouse where it turns green, then press F4." : "Spot saved. To change it, point the mouse there and press F4.";
+        Get<StackPanel>("CageStat").Visibility = Cfg.CagesOn ? Visibility.Visible : Visibility.Hidden;
     }
 
     public void Show(Mood m, string d) {
@@ -127,6 +144,10 @@ class Ui {
         switch (m) {
             case Mood.Ready:   Say("Ready to fish", "Equip your rod, face the water, then press Start."); break;
             case Mood.NoGame:  Say("Fisch isn't open", "Open Fisch in Roblox first, then press Start."); break;
+            case Mood.NeedSpot: Say("Where do cages go?", "Hold a cage, point the mouse where it turns green, then press F4."); break;
+            case Mood.Placing: Say("Placing crab cages", "Hands off the mouse and keyboard."); break;
+            case Mood.Collecting: Say("Taking cages back", "Hands off the mouse and keyboard."); break;
+            case Mood.CageWait: Say("Cages back in " + (Eng.CageSeconds < 0 ? "..." : Eng.CageSeconds / 60 + ":" + (Eng.CageSeconds % 60).ToString("00")), "Stay where you are and keep Roblox in front."); break;
             case Mood.Casting: Say("Casting", "Hands off the mouse while I fish."); break;
             case Mood.Waiting: Say("Waiting for a bite", Cfg.ShakeEnabled ? "Clearing the SHAKE prompts." : "Click the SHAKE prompts to speed it up."); break;
             case Mood.Reeling: Say("Got a bite!", "Reeling it in."); break;
@@ -135,7 +156,8 @@ class Ui {
             case Mood.Paused:  Say("Paused", "Click into Roblox to carry on, or press Stop."); break;
             case Mood.Error:   Say("Something went wrong", d + " Close the app and open it again."); break;
         }
-        bool run = m != Mood.Ready && m != Mood.NoGame && m != Mood.Error;
+        if (note != "" && clock.Elapsed.TotalSeconds - noteAt < 8 && m != Mood.Error && m != Mood.NoGame && m != Mood.NeedSpot) detail.Text = note; // keep warnings readable for a while
+        bool run = m != Mood.Ready && m != Mood.NoGame && m != Mood.NeedSpot && m != Mood.Error;
         go.Content = run ? "Stop fishing" : "Start fishing";
         go.Background = (Brush)new BrushConverter().ConvertFromString(run ? "#1E5A45" : "#C62B36");
         go.IsEnabled = m != Mood.Error;
@@ -144,7 +166,7 @@ class Ui {
     }
     void Say(string a, string b) { status.Text = a; detail.Text = b; }
     void Refresh() {
-        count.Text = Eng.Reels.ToString();
+        count.Text = Eng.Reels.ToString(); Get<TextBlock>("CagesOut").Text = Eng.Cages.Out.ToString();
         TimeSpan t = fishing.Elapsed;
         time.Text = t.TotalHours >= 1 ? string.Format("{0}:{1:00}:{2:00}", (int)t.TotalHours, t.Minutes, t.Seconds) : string.Format("{0}:{1:00}", t.Minutes, t.Seconds);
     }
@@ -210,6 +232,8 @@ static class Program {
         if (a.Length == 2 && a[0] == "--selftest") {
             using (StreamWriter w = new StreamWriter(a[1])) { Console.SetOut(w); bool ok = SelfTest.Run(); w.WriteLine(ok ? "All checks passed." : "Some checks failed."); return ok ? 0 : 1; }
         }
+        if (a.Length == 3 && a[0] == "--cagetest") { string r; bool ok = CageTest.Run(a[1], out r); File.WriteAllText(a[2], r); return ok ? 0 : 1; }
+        if (a.Length == 3 && a[0] == "--cagelook") { File.WriteAllText(a[2], CageTest.Look(a[1])); return 0; }
         if (a.Length == 3 && a[0] == "--replay") { File.WriteAllText(a[2], Engine.Replay(a[1])); return 0; }
 
         bool shots = a.Length == 2 && a[0] == "--shots", first;
@@ -226,14 +250,15 @@ static class Program {
     }
 
     static void Shots(Ui ui, string dir) {
-        ui.Win.Left = -4000; ui.Win.ShowActivated = false; ui.Win.ShowInTaskbar = false; ui.Win.Show();
+        Cfg.CagesOn = true; ui.ShowCageSettings(); ui.Eng.Cages.Out = 20; ui.Win.Left = -4000; ui.Win.ShowActivated = false; ui.Win.ShowInTaskbar = false; ui.Win.Show();
         FrameworkElement root = (FrameworkElement)ui.Win.FindName("Root"), fish = (FrameworkElement)ui.Win.FindName("FishBody");
-        foreach (Mood m in new Mood[] { Mood.Ready, Mood.Reeling, Mood.Paused, Mood.NoGame }) {
+        foreach (Mood m in new Mood[] { Mood.Ready, Mood.Reeling, Mood.Placing, Mood.NeedSpot }) {
             ui.Show(m, ""); ui.Animate(1.0); ui.Win.UpdateLayout();
-            ui.Shot(System.IO.Path.Combine(dir, m + ".png"), root, 380, 580, 1.5);
+            ui.Shot(System.IO.Path.Combine(dir, m + ".png"), root, 380, 620, 1.5);
         }
+        ui.ShowPage("CagesPage"); ui.Win.UpdateLayout(); ui.Shot(System.IO.Path.Combine(dir, "Cages.png"), root, 380, 620, 1.5);
         ui.ShowSettings(true); ui.Win.UpdateLayout();
-        ui.Shot(System.IO.Path.Combine(dir, "Settings.png"), root, 380, 580, 1.5);
+        ui.Shot(System.IO.Path.Combine(dir, "Settings.png"), root, 380, 620, 1.5);
         foreach (int s in new int[] { 16, 24, 32, 48, 64, 256 }) ui.Shot(System.IO.Path.Combine(dir, "icon" + s + ".png"), fish, s, s, 1);
     }
 }

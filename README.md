@@ -1,6 +1,6 @@
 # Fisch Macro
 
-A small Christmas-themed Windows app that casts, clears SHAKE prompts and reels in the Roblox game Fisch.
+A small Christmas-themed Windows app that casts, clears SHAKE prompts and reels in the Roblox game Fisch. It can also place crab cages, fish while they fill, and take them back.
 
 It looks at the screen and sends normal mouse and keyboard input. It does not read or change Roblox's memory or files, and it only sends input while Roblox is the active window.
 
@@ -14,11 +14,21 @@ It looks at the screen and sends normal mouse and keyboard input. It does not re
 
 | Key | Action |
 | --- | --- |
+| F4 | Save the spot for crab cages |
 | F6 | Start or stop |
 | F7 | Save a screenshot of the game to `snapshots` |
 | F8 | Close the app |
 
 Clearing SHAKE prompts uses Roblox's UI navigation, so turn on **UI Navigation Toggle** in the Roblox settings and keep its default key.
+
+## Crab cages
+
+1. Put your crab cages and your rod in the item bar, and stand next to the water.
+2. Hold a cage, point the mouse where it turns green, and press **F4**. Put the cage away and keep the camera like that.
+3. Under **Cages**, choose how many to place and after how many minutes to take them back.
+4. Press **Start fishing**.
+
+It places the cages, fishes until the time is up, takes the cages back and starts over. It only clicks while the cage glows green, and it watches the number on the cage's item slot to see whether each one was placed or taken back.
 
 ## Tuning
 
@@ -37,6 +47,8 @@ Offline checks that send no input: `"Fisch Macro.exe" --selftest result.txt`
 ## Status
 
 Bar position, colors and cast time were measured from one 1920x1080 recording with one rod. The color of the bar while the fish is outside it is an estimate.
+
+Placing cages follows a recording. Taking them back has been tested only on a simulated screen: how a full cage looks in the game has not been seen, so the app goes by time. 10 minutes is what guides give for the Reinforced Crab Cage.
 
 ## License
 

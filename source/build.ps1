@@ -4,11 +4,14 @@ $ErrorActionPreference = 'Stop'
 $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"; $wpf = "$fw\WPF"
 $out = Join-Path (Split-Path $PSScriptRoot) 'Fisch Macro.exe'
 New-Item -ItemType Directory -Force $Work | Out-Null
+# Windows' own text reader
+$winrt = @('System.Runtime', 'System.Runtime.WindowsRuntime', 'System.Runtime.InteropServices.WindowsRuntime', 'System.Threading.Tasks' | ForEach-Object { "/r:$fw\$_.dll" }) +
+    @('Foundation', 'Media', 'Graphics', 'Globalization', 'Storage' | ForEach-Object { "/r:$env:WINDIR\System32\WinMetadata\Windows.$_.winmd" })
 $ico = Join-Path $Work 'app.ico'
 function Invoke-Csc([string]$Target, [string[]]$Extra) {
     & "$fw\csc.exe" /nologo /target:winexe /optimize /platform:x64 "/out:$Target" "/resource:$PSScriptRoot\Window.xaml,Window.xaml" `
         "/r:$wpf\PresentationFramework.dll" "/r:$wpf\PresentationCore.dll" "/r:$wpf\WindowsBase.dll" "/r:$fw\System.Xaml.dll" /r:System.Drawing.dll `
-        $Extra "$PSScriptRoot\Core.cs" "$PSScriptRoot\Engine.cs" "$PSScriptRoot\App.cs"
+        $winrt $Extra (Get-ChildItem "$PSScriptRoot\*.cs").FullName
     if ($LASTEXITCODE) { throw "Build failed" }
 }
 # First pass draws the icon from the app's own artwork, second pass builds it in.

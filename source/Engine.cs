@@ -6,13 +6,15 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-public enum Mood { Ready, NoGame, Casting, Waiting, Reeling, Caught, NoBite, Paused, Error }
+public enum Mood { Ready, NoGame, NeedSpot, Casting, Waiting, Reeling, Caught, NoBite, Placing, Collecting, CageWait, Paused, Error }
 
 // Runs the fishing loop on its own thread and tells the window what is happening.
-public class Engine {
+public class Engine : ISea {
+    class Stopped : Exception { }
+    class LeftGame : Exception { }
     enum State { Off, Casting, Waiting, Reeling, Cooldown }
     const ushort ScanNav = 0x2B, ScanS = 0x1F, ScanEnter = 0x1C; // 0x2B = Roblox's default UI navigation key
-    const int F6 = 0x75, F7 = 0x76, F8 = 0x77;
+    const int F4 = 0x73, F6 = 0x75, F7 = 0x76, F8 = 0x77;
 
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Native.POINT p);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
@@ -23,6 +25,9 @@ public class Engine {
     public event Action<Mood, string> Changed;   // mood, extra detail
     public event Action<string> Note;            // one-line message
     public event Action QuitPressed;
+    public event Action SpotChanged;
+    public readonly Cages Cages;
+    public volatile int CageSeconds = -1;        // until the cages are taken back, -1 = none out
     public volatile int Reels;
     public volatile bool Running;
 
@@ -31,7 +36,8 @@ public class Engine {
     volatile bool toggle, quit;
     Thread thread;
 
-    public Engine(string snapshotDir) { this.snapshotDir = snapshotDir; }
+    public Engine(string snapshotDir) { this.snapshotDir = snapshotDir; Cages = new Cages(this);
+        Cages.Warn = delegate(string s) { if (Note != null) Note(s); }; Cages.Progress = delegate { if (Note != null) Note(null); }; }
 
     public void Start() { thread = new Thread(Loop); thread.IsBackground = true; thread.Start(); }
     public void Toggle() { toggle = true; }
@@ -101,6 +107,54 @@ public class Engine {
 
     static Reading Look(Rectangle game) { using (Bitmap b = Grab(Strip(game))) return Detector.Scan(b); }
 
+    // ---- what the cage helper uses ----
+    Bitmap ISea.Grab() { Rectangle g; IntPtr h; if (!GameRect(out g, out h)) throw new LeftGame(); return Grab(g); }
+    void ISea.Sleep(int ms) { Rest(ms); }
+    void Rest(int ms) {
+        Stopwatch t = Stopwatch.StartNew();
+        do {
+            if (Pressed(F8)) { quitKey = true; throw new Stopped(); }
+            if (Pressed(F6) || toggle || quit) { toggle = false; throw new Stopped(); }
+            Thread.Sleep((int)Math.Max(1, Math.Min(10, ms - t.ElapsedMilliseconds)));
+        } while (t.ElapsedMilliseconds < ms);
+    }
+    void ISea.Press(ushort scan, int holdMs) {
+        Rectangle g; IntPtr h; if (!GameRect(out g, out h)) throw new LeftGame();
+        Native.Key(scan, false);
+        try { Rest(holdMs); } finally { Native.Key(scan, true); }
+    }
+    void ISea.Point(double fx, double fy) {
+        Rectangle g; IntPtr h; if (!GameRect(out g, out h)) throw new LeftGame();
+        Native.SetCursorPos(g.X + (int)(g.Width * fx), g.Y + (int)(g.Height * fy)); Native.Nudge(1); Native.Nudge(-1);
+    }
+    void ISea.Click() {
+        Rectangle g; IntPtr h; Native.POINT c;
+        if (!GameRect(out g, out h)) throw new LeftGame();
+        ((ISea)this).Point(Cages.SpotX, Cages.SpotY); Rest(30);
+        Native.GetCursorPos(out c);
+        if (!OverGame(g, h, c)) throw new LeftGame();
+        Native.Mouse(true); Thread.Sleep(40); Native.Mouse(false);
+    }
+    void SetSpot() {
+        Rectangle g; IntPtr h; Native.POINT c; Native.GetCursorPos(out c);
+        if (!GameRect(out g, out h) || !g.Contains(c.X, c.Y)) { if (Note != null) Note("Point at the water in Roblox, then press F4."); return; }
+        Cfg.SpotX = (c.X - g.X) / (double)g.Width; Cfg.SpotY = (c.Y - g.Y) / (double)g.Height;
+        if (SpotChanged != null) SpotChanged();
+    }
+    volatile bool quitKey;
+
+    // Takes back full cages, puts out new ones, and picks the rod up again. False if cages should be left alone from now on.
+    bool TendCages() {
+        Cages.SpotX = Cfg.SpotX; Cages.SpotY = Cfg.SpotY;
+        if (Cages.Out > 0 && cagesFull) { Tell(Mood.Collecting, null); if (!Cages.Collect()) { if (Cfg.Fishing) Cages.TakeRod(); return false; } }
+        cagesFull = false;
+        Tell(Mood.Placing, null);
+        bool ok = Cages.Place(Cfg.CageCount);
+        if (Cfg.Fishing && !Cages.TakeRod()) { if (Note != null) Note("I couldn't pick up your rod. Put it in the item bar."); }
+        return ok || Cages.Out > 0;
+    }
+    bool cagesFull;
+
     void Snapshot() {
         Rectangle g; IntPtr h;
         string msg;
@@ -124,13 +178,15 @@ public class Engine {
         Stopwatch clock = Stopwatch.StartNew();
         long entered = 0, lastShake = 0, lastFish = 0, lastFrame = 0;
         int seen = 0;
-        bool navSent = false, paused = false;
+        bool navSent = false, paused = false, cagesOff = false;
+        long cagesDue = 0, told = 0;
         Controller ctl = new Controller();
-        Pressed(F6); Pressed(F7); Pressed(F8);
+        Pressed(F4); Pressed(F6); Pressed(F7); Pressed(F8);
         try {
             while (!quit) {
                 Thread.Sleep(state == State.Off ? 20 : 5);
-                if (Pressed(F8)) { Native.Mouse(false); if (QuitPressed != null) QuitPressed(); return; }
+                if (Pressed(F4)) SetSpot();
+                if (Pressed(F8) || quitKey) { Native.Mouse(false); if (QuitPressed != null) QuitPressed(); return; }
                 if (Pressed(F7)) Snapshot();
                 long now = clock.ElapsedMilliseconds;
                 bool f6 = Pressed(F6);
@@ -138,12 +194,15 @@ public class Engine {
                     toggle = false;
                     Native.Mouse(false);
                     if (state != State.Off) { state = State.Off; Running = false; Tell(Mood.Ready, null); }
+                    else if (Cfg.CagesOn && Cfg.SpotX < 0) Tell(Mood.NeedSpot, null);
                     else if (!ShowGame()) Tell(Mood.NoGame, null);
                     else {
-                        state = State.Cooldown; entered = now - Cfg.AfterCatchMs + 1000; paused = false;
+                        state = State.Cooldown; entered = now - Cfg.AfterCatchMs + 1000; paused = false; cagesOff = false;
+                        if (Cages.Out == 0) cagesDue = 0;
                         Running = true; Tell(Mood.Casting, null);
                     }
                 }
+                CageSeconds = Cages.Out > 0 && cagesDue > 0 ? (int)Math.Max(0, (cagesDue - now) / 1000) : -1;
                 if (state == State.Off) continue;
 
                 Rectangle g; IntPtr hwnd;
@@ -160,6 +219,23 @@ public class Engine {
                 switch (state) {
                     case State.Cooldown:
                         if (now - entered < Cfg.AfterCatchMs) break;
+                        if (Cfg.CagesOn && !cagesOff && now >= cagesDue) {
+                            cagesFull |= cagesDue > 0;
+                            try {
+                                cagesOff = !TendCages();
+                                now = clock.ElapsedMilliseconds;
+                                cagesDue = now + Cfg.CageMinutes * 60000L;
+                            }
+                            catch (Stopped) { Native.Mouse(false); state = State.Off; Running = false; Tell(Mood.Ready, null); break; }
+                            catch (LeftGame) { break; } // the check above pauses, and this starts again afterwards
+                            entered = now - Cfg.AfterCatchMs + 600;
+                            break;
+                        }
+                        if (!Cfg.Fishing && Cfg.CagesOn) {
+                            if (cagesOff) { state = State.Off; Running = false; Tell(Mood.Ready, null); break; }
+                            if (now - told > 900) { told = now; Tell(Mood.CageWait, null); }
+                            break;
+                        }
                         AimAtGame(g, hwnd);
                         Native.Mouse(true);
                         state = State.Casting; entered = now;

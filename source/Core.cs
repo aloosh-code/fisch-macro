@@ -8,7 +8,9 @@ using System.Threading;
 
 public static class Cfg {
     public static int CastHoldMs, BiteTimeoutMs, AfterCatchMs, ShakeEveryMs;
-    public static bool ShakeEnabled, ShakeUseS;
+    public static bool ShakeEnabled, ShakeUseS, Fishing, CagesOn;
+    public static int CageCount, CageMinutes;
+    public static double SpotX, SpotY; // where cages go, as fractions of the game window, -1 = not set
     public static double BarLeft, BarRight, BarTop, BarBottom, Damping;
     public static int FishColor, FishTolerance, BarColor, BarTolerance, BarOffColor, BarOffTolerance;
     public static string TargetProcess;
@@ -111,7 +113,12 @@ public static class Native {
         SendInput(1, a, Marshal.SizeOf(typeof(INPUT)));
         mouseDown = down;
     }
-    static void Key(ushort scan, bool up) {
+    public static void Nudge(int dx) {
+        INPUT[] a = new INPUT[1];
+        a[0].type = 0; a[0].u.mi.flags = 1; a[0].u.mi.dx = dx;
+        SendInput(1, a, Marshal.SizeOf(typeof(INPUT)));
+    }
+    public static void Key(ushort scan, bool up) {
         INPUT[] a = new INPUT[1];
         a[0].type = 1; a[0].u.ki.scan = scan; a[0].u.ki.flags = 8u | (up ? 2u : 0u);
         SendInput(1, a, Marshal.SizeOf(typeof(INPUT)));

@@ -1,5 +1,5 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Fisch Macro" Width="380" Height="580" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Title="Fisch Macro" Width="380" Height="620" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="CanMinimize" FontFamily="Segoe UI" TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
   <Window.Resources>
     <SolidColorBrush x:Key="Ink" Color="#1D3345"/>
@@ -51,8 +51,8 @@
       </Track></ControlTemplate></Setter.Value></Setter></Style>
   </Window.Resources>
 
-  <Grid x:Name="Root" Width="380" Height="580">
-    <Grid.Clip><RectangleGeometry Rect="0,0,380,580" RadiusX="20" RadiusY="20"/></Grid.Clip>
+  <Grid x:Name="Root" Width="380" Height="620">
+    <Grid.Clip><RectangleGeometry Rect="0,0,380,620" RadiusX="20" RadiusY="20"/></Grid.Clip>
     <Rectangle x:Name="Sky"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
       <GradientStop Color="#10233F" Offset="0"/><GradientStop Color="#1D4766" Offset="0.3"/><GradientStop Color="#4B8296" Offset="0.52"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
 
@@ -73,7 +73,7 @@
         <Path Fill="#174536" Data="M28,30 L56,72 Q28,79 0,72 Z"/><Path Fill="#1E5A45" Data="M28,4 L48,42 Q28,49 8,42 Z"/><Path Fill="#F3F7FB" Data="M28,4 L36,20 Q31,17 28,21 Q24,17 20,20 Z"/>
       </Canvas>
       <!-- snowbank -->
-      <Path Fill="#F3F7FB" Data="M0,274 C60,250 120,262 178,276 C246,292 312,270 380,258 L380,580 L0,580 Z"/>
+      <Path Fill="#F3F7FB" Data="M0,274 C60,250 120,262 178,276 C246,292 312,270 380,258 L380,620 L0,620 Z"/>
       <!-- fishing hole -->
       <Ellipse Canvas.Left="160" Canvas.Top="270" Width="100" Height="20" Fill="#C6D9E4"/><Ellipse Canvas.Left="167" Canvas.Top="273" Width="86" Height="14" Fill="#1D4766"/>
 
@@ -113,14 +113,28 @@
         <TextBlock x:Name="Detail" Text="Equip your rod, face the water, then press Start." FontSize="14" Foreground="{StaticResource Soft}" TextWrapping="Wrap" Margin="0,3,0,0" MinHeight="40"/>
       </StackPanel>
       <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
-        <TextBlock x:Name="Count" Text="0" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Pine}"/><TextBlock Text="reels done" FontSize="14" Foreground="{StaticResource Soft}" Margin="7,0,26,3" VerticalAlignment="Bottom"/>
-        <TextBlock x:Name="Time" Text="0:00" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Pine}"/><TextBlock Text="fishing" FontSize="14" Foreground="{StaticResource Soft}" Margin="7,0,0,3" VerticalAlignment="Bottom"/>
+        <TextBlock x:Name="Count" Text="0" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Pine}"/><TextBlock Text="reels" FontSize="14" Foreground="{StaticResource Soft}" Margin="6,0,22,3" VerticalAlignment="Bottom"/>
+        <TextBlock x:Name="Time" Text="0:00" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Pine}"/><TextBlock Text="fishing" FontSize="14" Foreground="{StaticResource Soft}" Margin="6,0,22,3" VerticalAlignment="Bottom"/>
+        <StackPanel x:Name="CageStat" Orientation="Horizontal"><TextBlock x:Name="CagesOut" Text="0" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource Pine}"/><TextBlock Text="cages out" FontSize="14" Foreground="{StaticResource Soft}" Margin="6,0,0,3" VerticalAlignment="Bottom"/></StackPanel>
       </StackPanel>
       <Button x:Name="Go" Grid.Row="2" Height="52" Style="{StaticResource Big}" Background="#C62B36" Content="Start fishing"/>
       <Grid Grid.Row="3" Margin="0,12,0,0">
         <TextBlock Text="F6 start or stop,  F8 close" FontSize="13" Foreground="{StaticResource Soft}" VerticalAlignment="Center"/>
-        <Button x:Name="OpenSettings" Style="{StaticResource Link}" Content="Settings" HorizontalAlignment="Right" Margin="0,0,-10,0"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,-10,0"><Button x:Name="OpenCages" Style="{StaticResource Link}" Content="Cages"/><Button x:Name="OpenSettings" Style="{StaticResource Link}" Content="Settings"/></StackPanel>
       </Grid>
+    </Grid>
+
+    <Grid x:Name="CagesPage" Margin="28,304,28,18" Visibility="Collapsed">
+      <StackPanel>
+        <CheckBox x:Name="UseCages" Content="Place crab cages and take them back"/>
+        <CheckBox x:Name="FishToo" Margin="0,10,0,0" Content="Fish with the rod while waiting"/>
+        <Grid Margin="0,14,0,0"><TextBlock Text="Cages to place" FontSize="14" Foreground="{StaticResource Ink}"/><TextBlock x:Name="CageCountText" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Pine}" HorizontalAlignment="Right"/></Grid>
+        <Slider x:Name="CageCount" Minimum="1" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10" Margin="0,3,0,0" AutomationProperties.Name="Cages to place"/>
+        <Grid Margin="0,8,0,0"><TextBlock Text="Take them back after" FontSize="14" Foreground="{StaticResource Ink}"/><TextBlock x:Name="CageMinutesText" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Pine}" HorizontalAlignment="Right"/></Grid>
+        <Slider x:Name="CageMinutes" Minimum="1" Maximum="30" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="5" Margin="0,3,0,0" AutomationProperties.Name="Minutes until cages are taken back"/>
+        <TextBlock x:Name="SpotText" FontSize="13" Foreground="{StaticResource Soft}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+      </StackPanel>
+      <Button x:Name="CagesBack" VerticalAlignment="Bottom" Height="44" Style="{StaticResource Big}" FontSize="16" Background="#1E5A45" Content="Done"/>
     </Grid>
 
     <Grid x:Name="SettingsPage" Margin="28,304,28,18" Visibility="Collapsed">
